@@ -1,0 +1,370 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMissionId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 40 && id.matches('^[A-Z0-9_]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'gunawanbakti731@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Pillar 2: Standalone Entity Validation Blueprints
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'studentName', 'schoolClass', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'studentName', 'schoolClass', 'role', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        data.schoolClass is string && data.schoolClass.size() >= 1 && data.schoolClass.size() <= 40 &&
+        data.role in ['student', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data, userId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.grantedBy is string && isValidId(data.grantedBy) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLearnerProgress(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'studentName',
+          'schoolClass',
+          'totalXp',
+          'completedMissionsCount',
+          'completedLevelsCount',
+          'highestUnlockedLevel',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'studentName',
+          'schoolClass',
+          'totalXp',
+          'completedMissionsCount',
+          'completedLevelsCount',
+          'highestUnlockedLevel',
+          'teacherNote',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 80 &&
+        data.schoolClass is string && data.schoolClass.size() >= 1 && data.schoolClass.size() <= 40 &&
+        data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 1000000 &&
+        data.completedMissionsCount is int && data.completedMissionsCount >= 0 && data.completedMissionsCount <= 30 &&
+        data.completedLevelsCount is int && data.completedLevelsCount >= 0 && data.completedLevelsCount <= 5 &&
+        data.highestUnlockedLevel is int && data.highestUnlockedLevel >= 1 && data.highestUnlockedLevel <= 5 &&
+        (!('teacherNote' in data) || (data.teacherNote is string && data.teacherNote.size() <= 300)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMissionRecord(data, userId, gameId) {
+      return data.keys().hasAll([
+          'uid',
+          'gameId',
+          'missionTitle',
+          'levelId',
+          'completedStages',
+          'totalStages',
+          'completed',
+          'xp',
+          'shield',
+          'efficiency',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'gameId',
+          'missionTitle',
+          'levelId',
+          'completedStages',
+          'totalStages',
+          'completed',
+          'xp',
+          'shield',
+          'efficiency',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && isValidId(data.uid) &&
+        data.gameId is string && data.gameId == gameId && isValidMissionId(data.gameId) &&
+        data.missionTitle is string && data.missionTitle.size() >= 1 && data.missionTitle.size() <= 160 &&
+        data.levelId is int && data.levelId >= 1 && data.levelId <= 5 &&
+        data.completedStages is list &&
+        data.completedStages.size() <= 5 &&
+        (data.completedStages.size() < 1 || data.completedStages[0] is int) &&
+        (data.completedStages.size() < 2 || data.completedStages[1] is int) &&
+        (data.completedStages.size() < 3 || data.completedStages[2] is int) &&
+        (data.completedStages.size() < 4 || data.completedStages[3] is int) &&
+        (data.completedStages.size() < 5 || data.completedStages[4] is int) &&
+        data.totalStages is int && data.totalStages >= 1 && data.totalStages <= 5 &&
+        data.completed is bool &&
+        data.xp is int && data.xp >= 0 && data.xp <= 100000 &&
+        data.shield is int && data.shield >= 0 && data.shield <= 10 &&
+        data.efficiency is int && data.efficiency >= 0 && data.efficiency <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProgressionSettings(data) {
+      return data.keys().hasAll([
+          'requiredGamesLevel1',
+          'requiredGamesLevel2',
+          'requiredGamesLevel3',
+          'requiredGamesLevel4',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'requiredGamesLevel1',
+          'requiredGamesLevel2',
+          'requiredGamesLevel3',
+          'requiredGamesLevel4',
+          'updatedBy',
+          'updatedAt'
+        ]) &&
+        data.requiredGamesLevel1 is int && data.requiredGamesLevel1 >= 1 && data.requiredGamesLevel1 <= 6 &&
+        data.requiredGamesLevel2 is int && data.requiredGamesLevel2 >= 1 && data.requiredGamesLevel2 <= 6 &&
+        data.requiredGamesLevel3 is int && data.requiredGamesLevel3 >= 1 && data.requiredGamesLevel3 <= 5 &&
+        data.requiredGamesLevel4 is int && data.requiredGamesLevel4 >= 1 && data.requiredGamesLevel4 <= 7 &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid && isValidId(data.updatedBy) &&
+        data.updatedAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (incoming().role == 'student' || isAdmin());
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'studentName', 'schoolClass', 'updatedAt'])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'studentName', 'schoolClass', 'role', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Pillar 6: Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && docId == 'contact' && (isOwner(userId) || isAdmin());
+        allow list: if false;
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'contact' &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          docId == 'contact' &&
+          isOwner(userId) &&
+          isValidUserPrivateInfo(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && docId == 'contact' && isAdmin();
+      }
+    }
+
+    // Collection: /admins/{userId}
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isAdmin() &&
+        isValidAdminGrant(incoming(), userId) &&
+        incoming().grantedBy == request.auth.uid &&
+        incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Collection: /learnerProgress/{userId}
+    match /learnerProgress/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidLearnerProgress(incoming(), userId) &&
+        !('teacherNote' in incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidLearnerProgress(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName',
+              'schoolClass',
+              'totalXp',
+              'completedMissionsCount',
+              'completedLevelsCount',
+              'highestUnlockedLevel',
+              'updatedAt'
+            ])
+          ) ||
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'studentName',
+              'schoolClass',
+              'totalXp',
+              'completedMissionsCount',
+              'completedLevelsCount',
+              'highestUnlockedLevel',
+              'teacherNote',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Subcollection: /learnerProgress/{userId}/missions/{gameId}
+      match /missions/{gameId} {
+        allow get: if isValidId(userId) && isValidMissionId(gameId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidMissionId(gameId) &&
+          isOwner(userId) &&
+          isValidMissionRecord(incoming(), userId, gameId) &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/learnerProgress/$(userId));
+
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidMissionId(gameId) &&
+          (isOwner(userId) || isAdmin()) &&
+          isValidMissionRecord(incoming(), userId, gameId) &&
+          incoming().uid == existing().uid &&
+          incoming().gameId == existing().gameId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'missionTitle',
+            'levelId',
+            'completedStages',
+            'totalStages',
+            'completed',
+            'xp',
+            'shield',
+            'efficiency',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidMissionId(gameId) && isAdmin();
+      }
+    }
+
+    // Collection: /appSettings/{settingId}
+    match /appSettings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'progression';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+        settingId == 'progression' &&
+        isValidProgressionSettings(incoming()) &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        settingId == 'progression' &&
+        isValidProgressionSettings(incoming()) &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'requiredGamesLevel1',
+          'requiredGamesLevel2',
+          'requiredGamesLevel3',
+          'requiredGamesLevel4',
+          'updatedBy',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}

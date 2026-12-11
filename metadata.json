@@ -1,0 +1,8 @@
+{
+  "name": "GAME XPPLG",
+  "description": "Game petualangan edukatif interaktif 2D tentang konsep basis data, komponen sistem, DBMS, bahasa SQL, dan integritas relasi studi kasus Kota Pustaka.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

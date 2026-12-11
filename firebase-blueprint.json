@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil pengguna terautentikasi untuk peserta didik dan admin/guru tanpa menyimpan PII kontak langsung.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID Firebase Auth pemilik akun.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan akun Google pengguna.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Nama lengkap peserta didik untuk sertifikat dan laporan.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "schoolClass": {
+          "type": "string",
+          "description": "Kelas atau rombongan belajar pengguna.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "role": {
+          "type": "string",
+          "description": "Peran pengguna pada sistem.",
+          "enum": ["student", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen dari server timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dari server timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "studentName", "schoolClass", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Data kontak privat pengguna (PII terisolasi).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID pemilik dokumen.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email terverifikasi pemilik akun.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan server timestamp."
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Penetapan hak akses admin/guru tambahan berdasarkan UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID pengguna yang diberi peran admin/guru.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "description": "UID admin yang memberikan hak akses.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pemberian hak admin."
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "LearnerProgressSummary": {
+      "title": "LearnerProgressSummary",
+      "description": "Ringkasan hasil belajar siswa per akun untuk dasbor siswa dan wadah penyimpan data hasil admin/guru.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID siswa pemilik progres.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Nama lengkap siswa.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "schoolClass": {
+          "type": "string",
+          "description": "Kelas atau rombel siswa.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "totalXp": {
+          "type": "number",
+          "description": "Akumulasi total XP seluruh misi."
+        },
+        "completedMissionsCount": {
+          "type": "number",
+          "description": "Jumlah misi yang sudah tuntas."
+        },
+        "completedLevelsCount": {
+          "type": "number",
+          "description": "Jumlah level yang seluruh misinya tuntas."
+        },
+        "highestUnlockedLevel": {
+          "type": "number",
+          "description": "Level tertinggi yang sudah terbuka (1-5)."
+        },
+        "teacherNote": {
+          "type": "string",
+          "description": "Catatan evaluasi opsional dari admin/guru.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan ringkasan progres."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu sinkronisasi progres terakhir."
+        }
+      },
+      "required": [
+        "uid",
+        "studentName",
+        "schoolClass",
+        "totalXp",
+        "completedMissionsCount",
+        "completedLevelsCount",
+        "highestUnlockedLevel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MissionProgressRecord": {
+      "title": "MissionProgressRecord",
+      "description": "Rekam hasil penyelesaian per game/misi di bawah progres siswa.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "UID siswa pemilik misi.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "description": "Kode ID game/misi.",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_]+$"
+        },
+        "missionTitle": {
+          "type": "string",
+          "description": "Judul misi pembelajaran.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "levelId": {
+          "type": "number",
+          "description": "Nomor level (1-5)."
+        },
+        "completedStages": {
+          "type": "array",
+          "description": "Daftar ID pos/sektor yang telah diselesaikan (maksimal 5)."
+        },
+        "totalStages": {
+          "type": "number",
+          "description": "Total pos/sektor dalam misi (1-5)."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Status ketuntasan misi."
+        },
+        "xp": {
+          "type": "number",
+          "description": "Total XP pada misi ini."
+        },
+        "shield": {
+          "type": "number",
+          "description": "Sisa perisai pada misi ini."
+        },
+        "efficiency": {
+          "type": "number",
+          "description": "Nilai efisiensi sistem pada misi ini (0-100)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan rekam misi."
+        }
+      },
+      "required": [
+        "uid",
+        "gameId",
+        "missionTitle",
+        "levelId",
+        "completedStages",
+        "totalStages",
+        "completed",
+        "xp",
+        "shield",
+        "efficiency",
+        "updatedAt"
+      ]
+    },
+    "ProgressionSettings": {
+      "title": "ProgressionSettings",
+      "description": "Pengaturan ambang jumlah game per level untuk melanjutkan ke level berikutnya.",
+      "type": "object",
+      "properties": {
+        "requiredGamesLevel1": {
+          "type": "number",
+          "description": "Minimal game tuntas di Level 1 untuk membuka Level 2 (1-6)."
+        },
+        "requiredGamesLevel2": {
+          "type": "number",
+          "description": "Minimal game tuntas di Level 2 untuk membuka Level 3 (1-6)."
+        },
+        "requiredGamesLevel3": {
+          "type": "number",
+          "description": "Minimal game tuntas di Level 3 untuk membuka Level 4 (1-5)."
+        },
+        "requiredGamesLevel4": {
+          "type": "number",
+          "description": "Minimal game tuntas di Level 4 untuk membuka Level 5 (1-7)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "description": "UID admin/guru yang menyimpan pengaturan.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan pengaturan."
+        }
+      },
+      "required": [
+        "requiredGamesLevel1",
+        "requiredGamesLevel2",
+        "requiredGamesLevel3",
+        "requiredGamesLevel4",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Dokumen profil pengguna per UID."
+    },
+    "/users/{userId}/private/contact": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Data email terisolasi milik masing-masing pengguna."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Daftar UID dengan hak akses admin/guru tambahan."
+    },
+    "/learnerProgress/{userId}": {
+      "schema": { "$ref": "#/entities/LearnerProgressSummary" },
+      "description": "Ringkasan hasil belajar setiap siswa untuk dasbor admin/guru."
+    },
+    "/learnerProgress/{userId}/missions/{gameId}": {
+      "schema": { "$ref": "#/entities/MissionProgressRecord" },
+      "description": "Detail hasil per misi milik siswa."
+    },
+    "/appSettings/progression": {
+      "schema": { "$ref": "#/entities/ProgressionSettings" },
+      "description": "Konfigurasi ambang jumlah game untuk naik ke level berikutnya."
+    }
+  }
+}
